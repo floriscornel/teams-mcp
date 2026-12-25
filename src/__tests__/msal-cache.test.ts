@@ -16,7 +16,7 @@ vi.mock("node:fs", () => ({
 }));
 
 // Import after mocks are set up
-import { CACHE_PATH, cachePlugin } from "../msal-cache.js";
+import { CACHE_PATH, cachePlugin, writeOwnerOnly } from "../msal-cache.js";
 
 const CACHE_LOCK_PATH = `${CACHE_PATH}.lock`;
 const CACHE_LOCK_OWNER_PATH = join(CACHE_LOCK_PATH, "owner");
@@ -491,6 +491,57 @@ describe("MSAL Cache Plugin", () => {
 
       expect(consoleErrorSpy).not.toHaveBeenCalled();
       consoleErrorSpy.mockRestore();
+    });
+  });
+
+  describe("writeOwnerOnly", () => {
+    it("should write data to an owner-only temp file and rename it over the target", async () => {
+      vi.mocked(fs.writeFile).mockResolvedValue(undefined);
+      const targetPath = join(CACHE_PATH, "..", ".msgraph-mcp-auth.json");
+
+      await writeOwnerOnly(targetPath, '{"authenticated":true}');
+
+      const tmpPath = vi.mocked(fs.writeFile).mock.calls[0][0] as string;
+      expect(tmpPath.startsWith(`${targetPath}.${process.pid}.`)).toBe(true);
+      expect(tmpPath.endsWith(".tmp")).toBe(true);
+      expect(fs.writeFile).toHaveBeenCalledWith(tmpPath, '{"authenticated":true}', {
+        encoding: "utf8",
+        mode: 0o600,
+        flag: "wx",
+      });
+      expect(fs.rename).toHaveBeenCalledWith(tmpPath, targetPath);
+    });
+
+    it("should clean up the temp file and rethrow when rename fails", async () => {
+      vi.mocked(fs.writeFile).mockResolvedValue(undefined);
+      const renameError = new Error("EPERM");
+      vi.mocked(fs.rename).mockRejectedValue(renameError);
+
+      await expect(writeOwnerOnly("/tmp/auth.json", "{}")).rejects.toThrow("EPERM");
+
+      const tmpPath = vi.mocked(fs.writeFile).mock.calls[0][0];
+      expect(fs.rm).toHaveBeenCalledWith(tmpPath, { force: true });
+    });
+
+    it("should rethrow the original error even when temp cleanup fails", async () => {
+      vi.mocked(fs.writeFile).mockResolvedValue(undefined);
+      vi.mocked(fs.rename).mockRejectedValue(new Error("EPERM"));
+      vi.mocked(fs.rm).mockRejectedValue(new Error("EACCES"));
+
+      await expect(writeOwnerOnly("/tmp/auth.json", "{}")).rejects.toThrow("EPERM");
+    });
+
+    it("should use a separate temp file for each overlapping write", async () => {
+      vi.mocked(fs.writeFile).mockResolvedValue(undefined);
+
+      await Promise.all([
+        writeOwnerOnly("/tmp/auth.json", "a"),
+        writeOwnerOnly("/tmp/auth.json", "b"),
+      ]);
+
+      const [first, second] = vi.mocked(fs.writeFile).mock.calls.map((call) => call[0]);
+      expect(first).not.toBe(second);
+      expect(fs.rm).not.toHaveBeenCalled();
     });
   });
 

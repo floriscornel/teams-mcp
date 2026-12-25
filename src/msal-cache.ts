@@ -147,6 +147,28 @@ async function quarantineInvalidCache(): Promise<string | undefined> {
   }
 }
 
+/**
+ * Write a file that only its owner can read. writeFile's mode only applies when
+ * the file is created, so the data goes to a fresh temp file that is renamed over
+ * the target: an existing file with looser permissions never receives the data.
+ */
+export async function writeOwnerOnly(path: string, data: string): Promise<void> {
+  // Unique per call, so overlapping writes in one process never share a temp file.
+  // "wx" makes sure the file is newly created with the owner-only mode.
+  const tmpPath = `${path}.${process.pid}.${randomUUID()}.tmp`;
+  try {
+    await fs.writeFile(tmpPath, data, { encoding: "utf8", mode: 0o600, flag: "wx" });
+    await fs.rename(tmpPath, path);
+  } catch (error) {
+    try {
+      await fs.rm(tmpPath, { force: true });
+    } catch {
+      // Best effort: the original error is the one worth reporting
+    }
+    throw error;
+  }
+}
+
 async function writeCacheAtomically(data: string): Promise<void> {
   const tmpPath = join(
     dirname(CACHE_PATH),
