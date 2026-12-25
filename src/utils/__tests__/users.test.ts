@@ -16,6 +16,16 @@ const mockClient = {
   api: vi.fn(),
 };
 
+function makeBuilder(response: unknown) {
+  const builder: any = {
+    filter: vi.fn(() => builder),
+    top: vi.fn(() => builder),
+    select: vi.fn(() => builder),
+    get: vi.fn().mockResolvedValue(response),
+  };
+  return builder;
+}
+
 describe("User Utilities", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -29,9 +39,8 @@ describe("User Utilities", () => {
         { id: "2", displayName: "John Smith", userPrincipalName: "john.smith@company.com" },
       ];
 
-      mockClient.api.mockReturnValue({
-        get: vi.fn().mockResolvedValue({ value: mockUsers }),
-      });
+      const builder = makeBuilder({ value: mockUsers });
+      mockClient.api.mockReturnValue(builder);
 
       const result = await searchUsers(mockGraphService, "John", 10);
 
@@ -40,26 +49,37 @@ describe("User Utilities", () => {
         { id: "2", displayName: "John Smith", userPrincipalName: "john.smith@company.com" },
       ]);
 
-      expect(mockClient.api).toHaveBeenCalledWith(
-        "/users?$filter=startswith(displayName,'John') or startswith(userPrincipalName,'John')&$top=10&$select=id,displayName,userPrincipalName"
+      expect(mockClient.api).toHaveBeenCalledWith("/users");
+      expect(builder.filter).toHaveBeenCalledWith(
+        "startswith(displayName,'John') or startswith(userPrincipalName,'John')"
       );
+      expect(builder.top).toHaveBeenCalledWith(10);
+      expect(builder.select).toHaveBeenCalledWith("id,displayName,userPrincipalName");
+    });
+
+    it("should escape single quotes and leave & and # to the client encoder", async () => {
+      const builder = makeBuilder({ value: [{ id: "1", displayName: "Pat O'Brien" }] });
+      mockClient.api.mockReturnValue(builder);
+
+      const result = await searchUsers(mockGraphService, "O'Brien&x#y", 10);
+
+      expect(builder.filter).toHaveBeenCalledWith(
+        "startswith(displayName,'O''Brien&x#y') or startswith(userPrincipalName,'O''Brien&x#y')"
+      );
+      expect(result).toHaveLength(1);
     });
 
     it("should return empty array when no users found", async () => {
-      mockClient.api.mockReturnValue({
-        get: vi.fn().mockResolvedValue({ value: [] }),
-      });
+      mockClient.api.mockReturnValue(makeBuilder({ value: [] }));
 
       const result = await searchUsers(mockGraphService, "NonExistent", 10);
       expect(result).toEqual([]);
     });
 
     it("should apply fallbacks for missing user fields", async () => {
-      mockClient.api.mockReturnValue({
-        get: vi.fn().mockResolvedValue({
-          value: [{ displayName: "Only Name" }, { id: "only-id" }, {}],
-        }),
-      });
+      mockClient.api.mockReturnValue(
+        makeBuilder({ value: [{ displayName: "Only Name" }, { id: "only-id" }, {}] })
+      );
 
       const result = await searchUsers(mockGraphService, "partial", 10);
 
@@ -71,9 +91,9 @@ describe("User Utilities", () => {
     });
 
     it("should handle errors gracefully", async () => {
-      mockClient.api.mockReturnValue({
-        get: vi.fn().mockRejectedValue(new Error("Graph API error")),
-      });
+      const failing = makeBuilder({});
+      failing.get.mockRejectedValue(new Error("Graph API error"));
+      mockClient.api.mockReturnValue(failing);
 
       const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {
         // Mock implementation - do nothing
@@ -191,9 +211,7 @@ describe("User Utilities", () => {
         { id: "1", displayName: "John Doe", userPrincipalName: "john.doe@company.com" },
       ];
 
-      mockClient.api.mockReturnValue({
-        get: vi.fn().mockResolvedValue({ value: mockUsers }),
-      });
+      mockClient.api.mockReturnValue(makeBuilder({ value: mockUsers }));
 
       const result = await parseMentions("Hello @john.doe how are you?", mockGraphService);
 
@@ -232,11 +250,11 @@ describe("User Utilities", () => {
         .mockReturnValueOnce({
           get: vi.fn().mockRejectedValue(new Error("User not found")),
         })
-        .mockReturnValueOnce({
-          get: vi.fn().mockResolvedValue({
+        .mockReturnValueOnce(
+          makeBuilder({
             value: [{ id: "2", displayName: "Fallback User", userPrincipalName: "f@company.com" }],
-          }),
-        });
+          })
+        );
 
       const result = await parseMentions("Hello @missing.user@company.com", mockGraphService);
 
@@ -253,9 +271,7 @@ describe("User Utilities", () => {
         { id: "1", displayName: "John Doe", userPrincipalName: "john.doe@company.com" },
       ];
 
-      mockClient.api.mockReturnValue({
-        get: vi.fn().mockResolvedValue({ value: mockUsers }),
-      });
+      mockClient.api.mockReturnValue(makeBuilder({ value: mockUsers }));
 
       const result = await parseMentions('Hello @"John Doe", how are you?', mockGraphService);
 
@@ -269,20 +285,20 @@ describe("User Utilities", () => {
 
     it("should handle multiple @mentions", async () => {
       mockClient.api
-        .mockReturnValueOnce({
-          get: vi.fn().mockResolvedValue({
+        .mockReturnValueOnce(
+          makeBuilder({
             value: [
               { id: "1", displayName: "John Doe", userPrincipalName: "john.doe@company.com" },
             ],
-          }),
-        })
-        .mockReturnValueOnce({
-          get: vi.fn().mockResolvedValue({
+          })
+        )
+        .mockReturnValueOnce(
+          makeBuilder({
             value: [
               { id: "2", displayName: "Jane Smith", userPrincipalName: "jane.smith@company.com" },
             ],
-          }),
-        });
+          })
+        );
 
       const result = await parseMentions("Hello @john.doe and @jane", mockGraphService);
 

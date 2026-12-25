@@ -8,6 +8,13 @@ export interface UserInfo {
 }
 
 /**
+ * Escape a value for use inside a single-quoted OData string literal.
+ */
+export function escapeODataString(value: string): string {
+  return value.replace(/'/g, "''");
+}
+
+/**
  * Search for users by display name or email
  */
 export async function searchUsers(
@@ -19,9 +26,13 @@ export async function searchUsers(
     const client = await graphService.getClient();
 
     // Use filter query to search users by displayName or userPrincipalName
-    const searchQuery = `$filter=startswith(displayName,'${query}') or startswith(userPrincipalName,'${query}')&$top=${limit}&$select=id,displayName,userPrincipalName`;
-
-    const response = await client.api(`/users?${searchQuery}`).get();
+    const q = escapeODataString(query);
+    const response = await client
+      .api("/users")
+      .filter(`startswith(displayName,'${q}') or startswith(userPrincipalName,'${q}')`)
+      .top(limit)
+      .select("id,displayName,userPrincipalName")
+      .get();
 
     if (!response?.value?.length) {
       return [];

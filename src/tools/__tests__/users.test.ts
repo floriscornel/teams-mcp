@@ -117,6 +117,18 @@ describe("Users Tools", () => {
       expect(tool.schema.query).toBeDefined();
     });
 
+    it("should escape single quotes in the OData filter", async () => {
+      mockClient.api().get.mockResolvedValue({ value: [] });
+      registerUsersTools(mockServer, mockGraphService, false);
+
+      const tool = mockServer.getTool("search_users");
+      await tool.handler({ query: "O'Brien" });
+
+      expect(mockClient.api().filter).toHaveBeenCalledWith(
+        "startswith(displayName,'O''Brien') or startswith(mail,'O''Brien') or startswith(userPrincipalName,'O''Brien')"
+      );
+    });
+
     it("should search users successfully", async () => {
       const searchResponse: GraphApiResponse<User> = {
         value: [mockUser],

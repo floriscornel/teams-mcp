@@ -36,6 +36,9 @@ describe("Teams Tools", () => {
       api: vi.fn().mockReturnValue({
         get: vi.fn(),
         post: vi.fn(),
+        filter: vi.fn().mockReturnThis(),
+        top: vi.fn().mockReturnThis(),
+        select: vi.fn().mockReturnThis(),
       }),
     };
 
