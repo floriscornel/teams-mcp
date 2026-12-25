@@ -1,6 +1,6 @@
 {
   "name": "@floriscornel/teams-mcp",
-  "version": "1.0.2",
+  "version": "1.1.0",
   "description": "MCP server for Microsoft Graph Teams integration",
   "type": "module",
   "main": "dist/index.js",
