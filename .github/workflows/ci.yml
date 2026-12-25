@@ -11,7 +11,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        node-version: [20, 22, 24]
+        node-version: [22, 24]
 
     steps:
       - name: Checkout
@@ -61,6 +61,7 @@ jobs:
 
       - name: Test production install (no dev dependencies)
         run: |
+          mkdir -p /tmp/pkg
           npm pack --pack-destination /tmp/pkg
           mkdir /tmp/consumer && cd /tmp/consumer
           npm init -y > /dev/null

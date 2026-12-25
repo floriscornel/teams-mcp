@@ -3,7 +3,7 @@ import { server } from "./setup.js";
 
 // Start MSW server before all tests
 beforeAll(() => {
-  server.listen({ onUnhandledRequest: "error" });
+  server.listen({ onUnhandledFrame: "error" });
 });
 
 // Reset handlers after each test
