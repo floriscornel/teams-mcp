@@ -2,6 +2,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import type { GraphService } from "../services/graph.js";
 import type { GraphApiResponse, User, UserSummary } from "../types/graph.js";
+import { escapeODataString } from "../utils/users.js";
 
 export function registerUsersTools(
   server: McpServer,
@@ -79,10 +80,13 @@ export function registerUsersTools(
     async ({ query }) => {
       try {
         const client = await graphService.getClient();
+        // GraphRequest.filter() concatenates the expression verbatim into the URL,
+        // so URL-encode the escaped literal to protect &, #, +, %, etc.
+        const q = encodeURIComponent(escapeODataString(query));
         const response = (await client
           .api("/users")
           .filter(
-            `startswith(displayName,'${query}') or startswith(mail,'${query}') or startswith(userPrincipalName,'${query}')`
+            `startswith(displayName,'${q}') or startswith(mail,'${q}') or startswith(userPrincipalName,'${q}')`
           )
           .get()) as GraphApiResponse<User>;
 
