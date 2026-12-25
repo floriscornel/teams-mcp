@@ -25,8 +25,10 @@ export async function searchUsers(
   try {
     const client = await graphService.getClient();
 
-    // Use filter query to search users by displayName or userPrincipalName
-    const q = escapeODataString(query);
+    // Use filter query to search users by displayName or userPrincipalName.
+    // GraphRequest.filter() concatenates the expression verbatim into the URL,
+    // so URL-encode the escaped literal to protect &, #, +, %, etc.
+    const q = encodeURIComponent(escapeODataString(query));
     const response = await client
       .api("/users")
       .filter(`startswith(displayName,'${q}') or startswith(userPrincipalName,'${q}')`)

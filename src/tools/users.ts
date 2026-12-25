@@ -80,7 +80,9 @@ export function registerUsersTools(
     async ({ query }) => {
       try {
         const client = await graphService.getClient();
-        const q = escapeODataString(query);
+        // GraphRequest.filter() concatenates the expression verbatim into the URL,
+        // so URL-encode the escaped literal to protect &, #, +, %, etc.
+        const q = encodeURIComponent(escapeODataString(query));
         const response = (await client
           .api("/users")
           .filter(

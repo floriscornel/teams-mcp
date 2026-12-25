@@ -57,14 +57,14 @@ describe("User Utilities", () => {
       expect(builder.select).toHaveBeenCalledWith("id,displayName,userPrincipalName");
     });
 
-    it("should escape single quotes and leave & and # to the client encoder", async () => {
+    it("should escape single quotes and URL-encode query-breaking characters", async () => {
       const builder = makeBuilder({ value: [{ id: "1", displayName: "Pat O'Brien" }] });
       mockClient.api.mockReturnValue(builder);
 
-      const result = await searchUsers(mockGraphService, "O'Brien&x#y", 10);
+      const result = await searchUsers(mockGraphService, "O'Brien&x#y+100%", 10);
 
       expect(builder.filter).toHaveBeenCalledWith(
-        "startswith(displayName,'O''Brien&x#y') or startswith(userPrincipalName,'O''Brien&x#y')"
+        "startswith(displayName,'O''Brien%26x%23y%2B100%25') or startswith(userPrincipalName,'O''Brien%26x%23y%2B100%25')"
       );
       expect(result).toHaveLength(1);
     });

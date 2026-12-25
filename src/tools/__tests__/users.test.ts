@@ -117,15 +117,15 @@ describe("Users Tools", () => {
       expect(tool.schema.query).toBeDefined();
     });
 
-    it("should escape single quotes in the OData filter", async () => {
+    it("should escape single quotes and URL-encode query-breaking characters in the OData filter", async () => {
       mockClient.api().get.mockResolvedValue({ value: [] });
       registerUsersTools(mockServer, mockGraphService, false);
 
       const tool = mockServer.getTool("search_users");
-      await tool.handler({ query: "O'Brien" });
+      await tool.handler({ query: "O'Brien&x#y" });
 
       expect(mockClient.api().filter).toHaveBeenCalledWith(
-        "startswith(displayName,'O''Brien') or startswith(mail,'O''Brien') or startswith(userPrincipalName,'O''Brien')"
+        "startswith(displayName,'O''Brien%26x%23y') or startswith(mail,'O''Brien%26x%23y') or startswith(userPrincipalName,'O''Brien%26x%23y')"
       );
     });
 
@@ -232,7 +232,7 @@ describe("Users Tools", () => {
       await tool.handler({ query: "test@example.com" });
 
       expect(mockClient.api().filter).toHaveBeenCalledWith(
-        "startswith(displayName,'test@example.com') or startswith(mail,'test@example.com') or startswith(userPrincipalName,'test@example.com')"
+        "startswith(displayName,'test%40example.com') or startswith(mail,'test%40example.com') or startswith(userPrincipalName,'test%40example.com')"
       );
     });
   });
