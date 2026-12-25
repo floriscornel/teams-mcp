@@ -534,7 +534,10 @@ describe("MSAL Cache Plugin", () => {
     it("should use a separate temp file for each overlapping write", async () => {
       vi.mocked(fs.writeFile).mockResolvedValue(undefined);
 
-      await Promise.all([writeOwnerOnly("/tmp/auth.json", "a"), writeOwnerOnly("/tmp/auth.json", "b")]);
+      await Promise.all([
+        writeOwnerOnly("/tmp/auth.json", "a"),
+        writeOwnerOnly("/tmp/auth.json", "b"),
+      ]);
 
       const [first, second] = vi.mocked(fs.writeFile).mock.calls.map((call) => call[0]);
       expect(first).not.toBe(second);
